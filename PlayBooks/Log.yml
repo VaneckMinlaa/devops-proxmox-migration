@@ -1,0 +1,24 @@
+---
+- name: Rapport automatique
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - "../Groupe Variables/all.yml"
+
+  tasks:
+    - name: Generer le rapport Python
+      command: >
+        python3 Script/log.py
+        {{ pipeline_status | default('SUCCESS') }}
+        {{ vm_id }}
+        {{ source_node }}
+        {{ target_node }}
+        "{{ pipeline_detail | default('pipeline ok') }}"
+      args:
+        chdir: "{{ playbook_dir }}/.."
+      register: report_out
+
+    - name: Afficher rapport
+      debug:
+        msg: "{{ report_out.stdout_lines }}"

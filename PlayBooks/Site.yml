@@ -1,0 +1,51 @@
+---
+- import_playbook: Precheck.yml
+
+- import_playbook: Migration.yml
+
+- name: Postchecks avec gestion d'echec
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - "../Groupe Variables/all.yml"
+  tasks:
+    - name: Lancer postchecks
+      command: ansible-playbook PlayBooks/Postcheck.yml -e strict_ping=false
+      args:
+        chdir: "{{ playbook_dir }}/.."
+      register: post
+      failed_when: false
+
+    - name: Rollback si postcheck KO
+      command: qm migrate {{ vm_id }} {{ source_node }} --online 0
+      delegate_to: "{{ target_node }}"
+      when: post.rc != 0
+
+    - name: Redemarrer sur source apres rollback
+      command: qm start {{ vm_id }}
+      delegate_to: "{{ source_node }}"
+      when: post.rc != 0
+
+    - name: Definir statut rapport
+      set_fact:
+        pipeline_status: "{{ 'SUCCESS' if post.rc == 0 else 'ROLLBACK' }}"
+        pipeline_detail: "{{ 'postcheck ok' if post.rc == 0 else 'postcheck failed, rollback executed' }}"
+
+- name: Rapport final
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - "../Groupe Variables/all.yml"
+  tasks:
+    - name: Ecrire rapport
+      command: >
+        python3 Script/log.py
+        {{ hostvars['localhost'].pipeline_status | default('SUCCESS') }}
+        {{ vm_id }}
+        {{ source_node }}
+        {{ target_node }}
+        "{{ hostvars['localhost'].pipeline_detail | default('ok') }}"
+      args:
+        chdir: "{{ playbook_dir }}/.."

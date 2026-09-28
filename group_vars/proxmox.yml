@@ -1,0 +1,10 @@
+---
+# Identifiants SSH Proxmox — jamais en clair dans Git.
+# Définir avant ansible-playbook :
+#   export PROXMOX_SSH_PASSWORD='...'
+#   export PROXMOX_SSH_USER=root   # optionnel
+ansible_user: "{{ lookup('env', 'PROXMOX_SSH_USER') | default('root', true) }}"
+ansible_password: "{{ lookup('env', 'PROXMOX_SSH_PASSWORD') }}"
+ansible_python_interpreter: /usr/bin/python3
+ansible_connection: paramiko
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"

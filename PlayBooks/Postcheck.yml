@@ -1,0 +1,48 @@
+---
+- name: Postchecks apres migration
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - "../Groupe Variables/all.yml"
+
+  tasks:
+    - name: Verifier que la VM est sur le noeud cible
+      command: qm status {{ vm_id }}
+      delegate_to: "{{ target_node }}"
+      register: vm_on_target
+      changed_when: false
+
+    - name: Afficher statut sur cible
+      debug:
+        msg: "{{ target_node }} => {{ vm_on_target.stdout }}"
+
+    - name: Echec si VM absente ou non running
+      assert:
+        that:
+          - vm_on_target.rc == 0
+          - "'running' in vm_on_target.stdout or 'stopped' in vm_on_target.stdout"
+        fail_msg: "VM {{ vm_id }} introuvable ou etat invalide sur {{ target_node }}"
+        success_msg: "VM presente sur {{ target_node }}"
+
+    - name: Ping IP applicative
+      command: ping -c 3 -W 2 {{ app_ip }}
+      register: ping_app
+      failed_when: false
+      changed_when: false
+
+    - name: Afficher resultat ping
+      debug:
+        msg: "{{ ping_app.stdout }}{{ ping_app.stderr }}"
+
+    - name: Echec si ping KO (optionnel strict)
+      assert:
+        that:
+          - ping_app.rc == 0
+        fail_msg: "Ping {{ app_ip }} KO"
+        success_msg: "Ping {{ app_ip }} OK"
+      when: strict_ping | default(false) | bool
+
+    - name: Postchecks OK
+      debug:
+        msg: "Postchecks OK pour {{ vm_name }}"

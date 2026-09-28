@@ -1,0 +1,11 @@
+vm_id: 100
+vm_name: app01
+source_node: pve1
+target_node: pve2
+
+app_ip: 192.168.112.130
+app_ssh_user: "app01"
+app_ssh_port: 22
+
+#seuils precheck
+min_free_space_gb: 10

@@ -1,0 +1,14 @@
+# Secrets / local
+.env
+*.tfvars
+.terraform/
+.terraform.lock.hcl
+vault.yml
+*.vault
+__pycache__/
+*.pyc
+.venv/
+reports/
+*.log
+.DS_Store
+Thumbs.db

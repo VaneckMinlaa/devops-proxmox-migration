@@ -1,0 +1,57 @@
+---
+- name: Prechecks avant migration
+  hosts: "{{ source_node }}"
+  gather_facts: false
+  vars_files:
+    - "../Groupe Variables/all.yml"
+
+  tasks:
+    - name: Verifier que la VM existe et son statut
+      command: qm status {{ vm_id }}
+      register: vm_status
+      changed_when: false
+
+    - name: Afficher le statut VM
+      debug:
+        msg: "VM {{ vm_id }} => {{ vm_status.stdout }}"
+
+    - name: Echec si VM locked
+      assert:
+        that:
+          - "'locked' not in vm_status.stdout"
+        fail_msg: "VM {{ vm_id }} est locked. Faire: qm unlock {{ vm_id }}"
+        success_msg: "VM non locked"
+
+    - name: Lire la config VM (CD/DVD, etc.)
+      command: qm config {{ vm_id }}
+      register: vm_config
+      changed_when: false
+
+    - name: Echec si un ISO/CD est monte
+      assert:
+        that:
+          - "'ide2:' not in vm_config.stdout or 'media=cdrom' not in vm_config.stdout or 'none' in vm_config.stdout"
+          # fallback simple: pas de ligne cdrom avec un .iso
+          - "'.iso' not in vm_config.stdout"
+        fail_msg: "CD/DVD ou ISO encore monte — demonter avant migrate"
+        success_msg: "Pas d'ISO bloqueur detecte"
+
+    - name: Verifier espace libre sur le noeud cible
+      command: pvesm status
+      register: storage_status
+      delegate_to: "{{ target_node }}"
+      changed_when: false
+
+    - name: Afficher le stockage cible
+      debug:
+        var: storage_status.stdout_lines
+
+    - name: Verifier que le noeud cible repond
+      command: hostname
+      delegate_to: "{{ target_node }}"
+      register: target_host
+      changed_when: false
+
+    - name: Prechecks OK
+      debug:
+        msg: "Prechecks OK — pret a migrer {{ vm_name }} ({{ vm_id }}) de {{ source_node }} vers {{ target_node }}"

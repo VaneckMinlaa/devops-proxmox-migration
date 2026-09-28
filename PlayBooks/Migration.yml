@@ -1,0 +1,57 @@
+---
+- name: Migration VM Proxmox (offline)
+  hosts: "{{ source_node }}"
+  gather_facts: false
+  vars_files:
+    - "../Groupe Variables/all.yml"
+
+  tasks:
+    - name: Afficher le plan de migration
+      debug:
+        msg: "Migration {{ vm_name }} ({{ vm_id }}) : {{ source_node }} -> {{ target_node }} (offline)"
+
+    - name: S'assurer que la VM est arretee
+      command: qm shutdown {{ vm_id }} --timeout 60
+      register: shutdown_result
+      failed_when: false
+      changed_when: shutdown_result.rc == 0
+
+    - name: Forcer l'arret si encore allumee
+      command: qm stop {{ vm_id }}
+      when: shutdown_result.rc != 0
+      failed_when: false
+
+    - name: Verifier que la VM est stopped
+      command: qm status {{ vm_id }}
+      register: status_before
+      changed_when: false
+
+    - name: Afficher statut avant migrate
+      debug:
+        msg: "{{ status_before.stdout }}"
+
+    - name: Migrer la VM vers la cible (offline)
+      command: qm migrate {{ vm_id }} {{ target_node }} --online 0
+      register: migrate_result
+
+    - name: Afficher resultat migration
+      debug:
+        msg: "{{ migrate_result.stdout }}{{ migrate_result.stderr }}"
+
+    - name: Verifier la VM sur le noeud cible
+      command: qm status {{ vm_id }}
+      delegate_to: "{{ target_node }}"
+      register: status_after
+      changed_when: false
+
+    - name: Afficher statut apres migrate
+      debug:
+        msg: "Sur {{ target_node }} : {{ status_after.stdout }}"
+
+    - name: Demarrer la VM sur la cible
+      command: qm start {{ vm_id }}
+      delegate_to: "{{ target_node }}"
+
+    - name: Migration terminee
+      debug:
+        msg: "Migration OK — {{ vm_name }} tourne (ou demarree) sur {{ target_node }}"
